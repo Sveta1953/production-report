@@ -789,7 +789,7 @@ function exportXlsx() {
   applyPctFmt(ws3, ytdRows, [4]);
   XLSX.utils.book_append_sheet(wb, ws3, 'Год');
 
-  XLSX.writeFile(wb, 'report_' + repStr.replace(/\./g,'_') + '.xlsx');
+  XLSX.writeFile(wb, 'Отчет по производству продукции за ' + repStr + '.xlsx');
 }
 
 function applyPctFmt(ws, rows, cols) {
