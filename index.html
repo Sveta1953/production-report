@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Отчёт по производству продукции</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, sans-serif; background: #eef1f5; color: #333; font-size: 14px; }
+
+header {
+  background: #1a3a5c;
+  color: white;
+  padding: 14px 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 2px 8px rgba(0,0,0,.25);
+}
+header h1 { font-size: 17px; font-weight: 600; letter-spacing: .3px; }
+header .hdr-meta { font-size: 12px; opacity: .75; text-align: right; line-height: 1.5; }
+
+.container { max-width: 1180px; margin: 0 auto; padding: 24px 20px; }
+
+.card {
+  background: white;
+  border-radius: 8px;
+  padding: 20px 24px;
+  margin-bottom: 18px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+}
+.card-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1a3a5c;
+  margin-bottom: 14px;
+  padding-bottom: 9px;
+  border-bottom: 2px solid #e6eaf0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.step-badge {
+  background: #1a3a5c;
+  color: white;
+  border-radius: 50%;
+  width: 22px; height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* Upload areas */
+.upload-grid { display: grid; gap: 14px; }
+.g3 { grid-template-columns: repeat(3, 1fr); }
+.g2 { grid-template-columns: 280px 1fr; }
+
+.upload-box {
+  border: 2px dashed #c5cdd8;
+  border-radius: 7px;
+  padding: 18px 12px;
+  text-align: center;
+  cursor: pointer;
+  transition: all .18s;
+  position: relative;
+  background: #fafbfc;
+}
+.upload-box:hover { border-color: #1a3a5c; background: #f3f6fa; }
+.upload-box.ok  { border-color: #2e7d32; border-style: solid; background: #f0faf1; }
+.upload-box.err { border-color: #c62828; border-style: solid; background: #fff5f5; }
+.upload-box input[type=file] {
+  position: absolute; inset: 0; opacity: 0;
+  cursor: pointer; width: 100%; height: 100%;
+}
+.upload-box .ub-icon { font-size: 26px; margin-bottom: 5px; display: block; }
+.upload-box .ub-name { font-size: 13px; font-weight: 600; color: #444; }
+.upload-box .ub-hint { font-size: 11px; color: #888; margin-top: 3px; }
+.upload-box .ub-status { font-size: 12px; margin-top: 7px; font-weight: 500; }
+.upload-box.ok  .ub-status { color: #2e7d32; }
+.upload-box.err .ub-status { color: #c62828; }
+.upload-box:not(.ok):not(.err) .ub-status { color: #aaa; }
+
+/* Plan preview */
+#plan-preview { display: none; }
+#plan-preview-inner { max-height: 190px; overflow-y: auto; }
+#plan-hint { color: #aaa; font-size: 13px; padding: 10px 0; }
+#plan-hint code { font-size: 11px; color: #888; background: #f5f5f5; padding: 2px 5px; border-radius: 3px; }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 9px 18px; border: none; border-radius: 6px;
+  font-size: 13px; font-weight: 600; cursor: pointer; transition: all .18s;
+  text-decoration: none;
+}
+.btn-primary { background: #1a3a5c; color: white; }
+.btn-primary:hover:not(:disabled) { background: #133050; }
+.btn-primary:disabled { background: #8faac2; cursor: not-allowed; }
+.btn-green { background: #2e7d32; color: white; }
+.btn-green:hover { background: #256127; }
+.btn-outline { background: white; color: #1a3a5c; border: 1.5px solid #1a3a5c; }
+.btn-outline:hover { background: #f0f4f8; }
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+
+.actions-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.gen-hint { font-size: 12px; color: #888; }
+
+/* Error log */
+#error-log {
+  margin-top: 12px;
+  background: #fff8f0;
+  border: 1px solid #ffcc80;
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-size: 12px;
+  font-family: 'Courier New', monospace;
+  max-height: 140px;
+  overflow-y: auto;
+  display: none;
+  white-space: pre-wrap;
+  color: #7a4400;
+  line-height: 1.6;
+}
+
+/* Report section */
+#report-section { display: none; }
+#report-section.show { display: block; }
+
+.report-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.report-title { font-size: 15px; font-weight: 700; color: #1a3a5c; }
+.report-subtitle { font-size: 12px; color: #888; margin-top: 2px; }
+
+.info-chips { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.chip { background: #f0f4f8; border-radius: 20px; padding: 5px 13px; font-size: 12px; color: #444; }
+.chip strong { color: #1a3a5c; }
+
+.factory-select {
+  width: 100%; margin-top: 8px; padding: 6px 10px;
+  border: 1.5px solid #c5cdd8; border-radius: 6px;
+  font-size: 12px; color: #333; background: white;
+  cursor: pointer;
+}
+.factory-select:focus { outline: none; border-color: #1a3a5c; }
+
+.section-title {
+  font-size: 13px; font-weight: 700; color: #1a3a5c;
+  margin-bottom: 10px; padding: 8px 12px;
+  background: #f0f4f8; border-radius: 6px;
+  border-left: 4px solid #1a3a5c;
+}
+
+/* Legend */
+.legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #555; }
+.leg-dot { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; }
+
+/* Tables */
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead tr { background: #1a3a5c; }
+th { color: white; padding: 9px 13px; text-align: left; font-weight: 600; white-space: nowrap; }
+td { padding: 8px 13px; border-bottom: 1px solid #eef0f5; vertical-align: middle; }
+tbody tr:hover td { background: #f7f9fc; }
+tbody tr:last-child td { border-bottom: none; }
+tr.total-row td { font-weight: 700; background: #f0f4f8 !important; }
+tr.nodata-row td { color: #aaa; }
+
+/* Pct badges */
+.pct {
+  display: inline-block; padding: 3px 10px; border-radius: 4px;
+  font-weight: 700; font-size: 12px; min-width: 50px; text-align: center;
+}
+.pct-g { background: #c8e6c9; color: #1b5e20; }
+.pct-y { background: #fff9c4; color: #827717; border: 1px solid #f9e04b; }
+.pct-r { background: #ffcdd2; color: #b71c1c; }
+.pct-n { background: #e0e0e0; color: #757575; }
+
+.num-r { text-align: right; }
+
+@media (max-width: 720px) {
+  .g3 { grid-template-columns: 1fr; }
+  .g2 { grid-template-columns: 1fr; }
+  th, td { padding: 7px 8px; font-size: 12px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📊 Ежедневный отчёт по производству продукции</h1>
+  <div class="hdr-meta" id="hdr-meta"></div>
+</header>
+
+<div class="container">
+
+  <!-- ── ШАГ 1: ПЛАН ──────────────────────────────────────────────── -->
+  <div class="card">
+    <div class="card-title">
+      <span class="step-badge">1</span> Файл плана на месяц
+    </div>
+    <div class="upload-grid g2">
+      <div>
+        <div class="upload-box" id="plan-box">
+          <input type="file" id="plan-input" accept=".xlsx,.xls" onchange="loadPlan(this)">
+          <span class="ub-icon">📋</span>
+          <div class="ub-name">Загрузить план</div>
+          <div class="ub-hint">plan_ГГГГ_ММ.xlsx</div>
+          <div class="ub-status" id="plan-status">Файл не выбран</div>
+        </div>
+      </div>
+      <div>
+        <div id="plan-preview">
+          <div style="font-size:12px;color:#888;margin-bottom:8px;">Загруженный план:</div>
+          <div id="plan-preview-inner"></div>
+        </div>
+        <div id="plan-hint">
+          Загрузите Excel-файл со структурой:<br>
+          <code>Завод | Ед. изм. | План на месяц</code>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── ШАГ 2: CSV ───────────────────────────────────────────────── -->
+  <div class="card">
+    <div class="card-title">
+      <span class="step-badge">2</span> Данные от заводов (файлы xlsx)
+    </div>
+    <div class="upload-grid g3" id="csv-grid"></div>
+    <div style="margin-top:10px;font-size:11px;color:#aaa;">
+      Ожидается Лист 2 с журналом транзакций. Название файла: <code>НазваниеЗавода_ДД.ММ.ГГГГ.xlsx</code>
+    </div>
+  </div>
+
+  <!-- ── ШАГ 3: КНОПКА ────────────────────────────────────────────── -->
+  <div class="card">
+    <div class="actions-row">
+      <div style="display:flex;flex-direction:column;gap:3px;">
+        <label style="font-size:11px;color:#888;font-weight:600;">ДАТА ОТЧЁТА</label>
+        <input type="date" id="report-date-input"
+          style="padding:7px 10px;border:1.5px solid #c5cdd8;border-radius:6px;font-size:13px;color:#333;">
+      </div>
+      <button class="btn btn-primary" id="gen-btn" onclick="generateReport()" disabled>
+        ▶ Сформировать отчёт
+      </button>
+      <span class="gen-hint" id="gen-hint">Загрузите файл плана для активации</span>
+    </div>
+    <div id="error-log"></div>
+  </div>
+
+  <!-- ── ОТЧЁТ ────────────────────────────────────────────────────── -->
+  <div class="card" id="report-section">
+    <div class="report-header">
+      <div>
+        <div class="report-title">Отчёт за <span id="rep-date"></span></div>
+        <div class="report-subtitle" id="rep-sub"></div>
+      </div>
+      <button class="btn btn-green btn-sm" onclick="exportXlsx()">⬇ Скачать Excel</button>
+    </div>
+
+    <div class="info-chips" id="info-chips"></div>
+
+    <div class="legend">
+      <div class="legend-item"><div class="leg-dot" style="background:#c8e6c9"></div> ≥ 100% — выполнено</div>
+      <div class="legend-item"><div class="leg-dot" style="background:#fff9c4;border:1px solid #f9e04b"></div> 90–99% — небольшое отставание</div>
+      <div class="legend-item"><div class="leg-dot" style="background:#ffcdd2"></div> &lt; 90% — требует внимания</div>
+      <div class="legend-item"><div class="leg-dot" style="background:#e0e0e0"></div> Нет данных</div>
+    </div>
+
+    <div id="tables-wrap"></div>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+// ── State ────────────────────────────────────────────────────────────────────
+let planRows  = [];                       // {zavod, unit, plan_month}
+let factData  = {1:null, 2:null, 3:null}; // {factoryName, dayFacts:{unit:qty}, ytdFacts:{unit:qty}}
+let lastReport = null;
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+const TODAY = new Date();
+const DAYS_RU = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+document.getElementById('hdr-meta').innerHTML =
+  fmtDate(TODAY) + '<br>' + DAYS_RU[TODAY.getDay()];
+
+const rdInput = document.getElementById('report-date-input');
+rdInput.value = TODAY.toISOString().slice(0,10);
+
+function getReportDate() {
+  const v = rdInput.value;
+  return v ? new Date(v + 'T00:00:00') : TODAY;
+}
+
+buildCsvUploaders();
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+function fmtDate(d) {
+  return pad(d.getDate()) + '.' + pad(d.getMonth()+1) + '.' + d.getFullYear();
+}
+function pad(n) { return String(n).padStart(2,'0'); }
+
+function parseRuDate(s) {
+  if (!s) return null;
+  s = s.trim();
+  const p = s.split(/[./\-]/);
+  if (p.length === 3) {
+    if (p[2].length === 4) return new Date(+p[2], +p[1]-1, +p[0]);
+    if (p[0].length === 4) return new Date(+p[0], +p[1]-1, +p[2]);
+  }
+  return null;
+}
+
+// Excel OADate serial → JS Date
+function xlSerialToDate(serial) {
+  return new Date(Math.round((serial - 25569) * 86400 * 1000));
+}
+
+function workingDaysInMonth(year, month) {
+  const days = [];
+  const d = new Date(year, month, 1);
+  while (d.getMonth() === month) {
+    if (d.getDay() !== 0 && d.getDay() !== 6) days.push(new Date(d));
+    d.setDate(d.getDate() + 1);
+  }
+  return days;
+}
+
+function elapsedWorkingDaysInMonth(year, month, upTo) {
+  return workingDaysInMonth(year, month).filter(d => d <= upTo).length;
+}
+
+function elapsedWorkingDaysYTD(year, upTo) {
+  let count = 0;
+  for (let m = 0; m <= upTo.getMonth(); m++) {
+    count += workingDaysInMonth(year, m).filter(d => d <= upTo).length;
+  }
+  return count;
+}
+
+// ── Pct badge ────────────────────────────────────────────────────────────────
+function pctBadge(pct, noData) {
+  if (noData || pct === null || pct === undefined || isNaN(pct))
+    return '<span class="pct pct-n">н/д</span>';
+  const cls = pct >= 1 ? 'pct-g' : pct >= 0.9 ? 'pct-y' : 'pct-r';
+  return `<span class="pct ${cls}">${Math.round(pct*100)}%</span>`;
+}
+
+function fmtNum(n, unit) {
+  if (n === null || n === undefined || isNaN(n)) return '—';
+  return n.toLocaleString('ru-RU', {minimumFractionDigits:1, maximumFractionDigits:1}) +
+         (unit ? ' ' + unit : '');
+}
+
+// ── Error log ────────────────────────────────────────────────────────────────
+const errLines = [];
+function logErr(msg) {
+  if (!msg) return;
+  const ts = new Date().toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  errLines.push('[' + ts + '] ' + msg);
+  const el = document.getElementById('error-log');
+  el.textContent = errLines.slice(-30).join('\n');
+  el.style.display = 'block';
+}
+
+// Месяц отчёта (число 0-11) → русское название в нижнем регистре
+const MONTHS_RU = {январь:0,февраль:1,март:2,апрель:3,май:4,июнь:5,
+                   июль:6,август:7,сентябрь:8,октябрь:9,ноябрь:10,декабрь:11};
+
+// ── Plan file (Лист 2: Период | Завод | Ед.изм. | План на месяц) ─────────────
+function loadPlan(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, {type:'binary'});
+      // Plan data is on Sheet 2 (index 1); fall back to Sheet 1
+      const sheetIdx = wb.SheetNames.length > 1 ? 1 : 0;
+      const ws = wb.Sheets[wb.SheetNames[sheetIdx]];
+      const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+
+      planRows = [];
+      const repMonth = getReportDate().getMonth();
+
+      if (rows.length > 0) {
+        logErr('Заголовки плана: ' + rows[0].filter(c=>c!=='').join(' | '));
+      }
+      rows.forEach((row, i) => {
+        if (i === 0) return; // skip header
+        // Structure: Период(A) | Завод(B) | Ед.изм.(C) | План на месяц(D)
+        const period = String(row[0] || '').trim().toLowerCase();
+        const z      = String(row[1] || '').trim();
+        const u      = String(row[2] || '').trim();
+        const mRaw   = String(row[3] || '').trim();
+        const m      = parseFloat(mRaw.replace(/\s/g,'').replace(',','.'));
+
+        if (!z || !u) return;
+        if (/^шт/i.test(u)) return;                 // исключить шт.
+        if (MONTHS_RU[period] !== repMonth) return;  // только нужный месяц
+
+        planRows.push({zavod:z, unit:u, plan_month: isNaN(m) ? 0 : m});
+      });
+
+      if (planRows.length === 0) throw new Error(
+        'Нет данных за выбранный месяц. Проверьте дату отчёта и файл плана.');
+      markUpload('plan-box', 'plan-status', `✓ ${planRows.length} строк плана`);
+      renderPlanPreview();
+      populateFactorySelects();
+      updateGenBtn();
+    } catch(e) {
+      markUpload('plan-box', 'plan-status', '✗ ' + e.message.substring(0,70), true);
+      logErr('Ошибка плана: ' + e.message);
+    }
+  };
+  reader.readAsBinaryString(file);
+}
+
+function markUpload(boxId, statusId, text, isErr) {
+  const box = document.getElementById(boxId);
+  const st  = document.getElementById(statusId);
+  box.className = 'upload-box ' + (isErr ? 'err' : 'ok');
+  st.textContent = text;
+}
+
+function renderPlanPreview() {
+  document.getElementById('plan-hint').style.display = 'none';
+  const preview = document.getElementById('plan-preview');
+  preview.style.display = 'block';
+  let html = `<table><thead><tr>
+    <th>Завод</th><th>Ед. изм.</th><th class="num-r">План на месяц</th>
+  </tr></thead><tbody>`;
+  planRows.forEach(r => {
+    html += `<tr><td>${r.zavod}</td><td>${r.unit}</td>
+      <td class="num-r">${r.plan_month.toLocaleString('ru-RU')}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('plan-preview-inner').innerHTML = html;
+}
+
+// ── Factory uploaders ─────────────────────────────────────────────────────────
+function buildCsvUploaders() {
+  const grid = document.getElementById('csv-grid');
+  grid.innerHTML = '';
+  for (let i = 1; i <= 3; i++) {
+    grid.innerHTML += `
+      <div>
+        <div class="upload-box" id="csv-box-${i}">
+          <input type="file" id="csv-input-${i}" accept=".xlsx,.xls"
+                 onchange="loadCsv(this,${i})">
+          <span class="ub-icon">🏭</span>
+          <div class="ub-name" id="csv-name-${i}">Завод ${i}</div>
+          <div class="ub-hint">Файл с журналом транзакций</div>
+          <div class="ub-status" id="csv-status-${i}">Файл не загружен</div>
+        </div>
+        <select class="factory-select" id="csv-factory-${i}">
+          <option value="">-- выберите завод --</option>
+        </select>
+      </div>`;
+  }
+}
+
+// Заполняет выпадающие списки заводов из загруженного плана
+function populateFactorySelects() {
+  const names = [...new Set(planRows.map(r => r.zavod))];
+  for (let i = 1; i <= 3; i++) {
+    const sel = document.getElementById('csv-factory-' + i);
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">-- выберите завод --</option>';
+    names.forEach(n => {
+      const opt = document.createElement('option');
+      opt.value = n;
+      opt.textContent = n;
+      if (n === cur) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    // Автовыбор если только один вариант или имя файла уже совпадает
+    if (names.length === 1) sel.value = names[0];
+  }
+}
+
+// Пытается угадать завод по тексту колонки B (склад/производство)
+function detectFactory(rows) {
+  if (!planRows.length) return null;
+  const factories = [...new Set(planRows.map(r => r.zavod))];
+  // Собираем склад/отдел из колонки B (часть после \n или вся строка)
+  const sampleText = rows.slice(1, 50)
+    .map(r => String(r && r[1] || '').split('\n').pop().trim().toLowerCase())
+    .join(' ');
+  for (const f of factories) {
+    // Ключевые слова: имя без префикса «АЗАГ», разбитое на части ≥3 символов
+    const keywords = f.toLowerCase().replace(/^азаг\s+/,'').split(/\s+/).filter(k => k.length >= 3);
+    if (keywords.some(kw => sampleText.includes(kw))) return f;
+  }
+  return null;
+}
+
+// Reads factory XLSX (Sheet 2 = transaction log)
+function loadCsv(input, num) {
+  const file = input.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, {type:'binary', cellDates:true});
+      // Transaction log is on Sheet 2 (index 1); fall back to Sheet 1
+      const sheetIdx = wb.SheetNames.length > 1 ? 1 : 0;
+      const ws = wb.Sheets[wb.SheetNames[sheetIdx]];
+      const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:null, cellDates:true});
+
+      if (!rows || rows.length === 0) throw new Error('Лист ' + (sheetIdx+1) + ' пустой');
+
+      logErr('Завод ' + num + ' — заголовок: ' + (rows[0]||[]).filter(c=>c!=null).join(' | '));
+
+      // Structure per row: A=Период(date) | B=Аналитика(product+dept) | C=Ед.изм. | D=Кол-во
+      const rawTx = [];  // {date, unit, qty}
+      let curDate = null;
+
+      rows.forEach((row, ri) => {
+        if (!row || row.length < 3) return;
+
+        // ── Col A: дата ────────────────────────────────────────────
+        const c0 = row[0];
+        if (c0 instanceof Date && !isNaN(c0)) {
+          curDate = fmtDate(c0);
+        } else if (typeof c0 === 'number' && c0 > 40000 && c0 < 55000) {
+          curDate = fmtDate(xlSerialToDate(c0));
+        } else if (typeof c0 === 'string' && /^\d{2}\.\d{2}\.\d{4}$/.test(c0.trim())) {
+          curDate = c0.trim();
+        }
+
+        // ── Col C: единица измерения, Col D: количество ────────────
+        const rawUnit = String(row[2] || '').trim();
+        const rawQty  = row[3];
+
+        if (!rawUnit || rawQty === null || rawQty === undefined || rawQty === '') return;
+        if (/^шт/i.test(rawUnit)) return;
+
+        // Нормализация единицы
+        let unit = null;
+        if (/^м3$/i.test(rawUnit) || /м\.?куб/i.test(rawUnit)) unit = 'м3';
+        else if (/^м2$/i.test(rawUnit) || /м\.?кв/i.test(rawUnit)) unit = 'м2';
+        else if (/^п\.?м/i.test(rawUnit)) unit = 'п.м.';
+        else if (/^тн$/i.test(rawUnit)) unit = 'тн';
+        else if (/^кг$/i.test(rawUnit)) unit = 'кг';
+        if (!unit) return;
+
+        const qty = parseFloat(String(rawQty).replace(',', '.'));
+        if (isNaN(qty) || qty <= 0) return;
+
+        if (curDate) rawTx.push({date: curDate, unit, qty});
+      });
+
+      // Авто-определение завода по содержимому файла
+      const detected = detectFactory(rows);
+      if (detected) {
+        const sel = document.getElementById('csv-factory-' + num);
+        sel.value = detected;
+        document.getElementById('csv-name-' + num).textContent = detected;
+      }
+
+      if (rawTx.length === 0) {
+        logErr((detected||'Завод '+num) + ': транзакции не найдены');
+      }
+
+      factData[num] = {rawTx};
+
+      const ytdSum = rawTx.reduce((s,t)=>s+t.qty, 0);
+      markUpload('csv-box-'+num, 'csv-status-'+num,
+        `✓ ${detected||'?'} | ${rawTx.length} записей | YTD: ${ytdSum.toFixed(1)}`);
+    } catch(err) {
+      markUpload('csv-box-'+num, 'csv-status-'+num, '✗ ' + err.message.substring(0,50), true);
+      logErr('Завод ' + num + ': ' + err.message);
+    }
+  };
+  reader.readAsBinaryString(file);
+}
+
+// ── Generate btn ──────────────────────────────────────────────────────────────
+function updateGenBtn() {
+  const btn  = document.getElementById('gen-btn');
+  const hint = document.getElementById('gen-hint');
+  if (planRows.length === 0) {
+    btn.disabled = true;
+    hint.textContent = 'Загрузите файл плана для активации';
+  } else {
+    btn.disabled = false;
+    hint.textContent = planRows.length + ' заводов в плане загружено';
+  }
+}
+
+// ── Generate report ───────────────────────────────────────────────────────────
+function generateReport() {
+  const repDate = getReportDate();
+  const year    = repDate.getFullYear();
+  const month   = repDate.getMonth();
+  const repStr  = fmtDate(repDate);
+
+  const totalWdMonth = workingDaysInMonth(year, month).length;
+  const elapsedWdYTD = elapsedWorkingDaysYTD(year, repDate);
+
+  // Compute elapsed working days in current month
+  const elapsedWdMonth = workingDaysInMonth(year, month).filter(d => d <= repDate).length;
+
+  // Build lookup: factoryName → {dayFacts, monthFacts, ytdFacts}
+  const factLookup = {};
+  for (let i = 1; i <= 3; i++) {
+    if (!factData[i]) continue;
+    const factoryName = (document.getElementById('csv-factory-' + i) || {}).value || '';
+    if (!factoryName) { logErr('Слот ' + i + ': завод не выбран, пропускается'); continue; }
+    const {rawTx} = factData[i];
+    const dayFacts = {}, monthFacts = {}, ytdFacts = {};
+    rawTx.forEach(tx => {
+      const txDate = parseRuDate(tx.date);
+      ytdFacts[tx.unit] = (ytdFacts[tx.unit] || 0) + tx.qty;
+      if (txDate && txDate.getFullYear() === year && txDate.getMonth() === month) {
+        monthFacts[tx.unit] = (monthFacts[tx.unit] || 0) + tx.qty;
+      }
+      if (tx.date === repStr) {
+        dayFacts[tx.unit] = (dayFacts[tx.unit] || 0) + tx.qty;
+      }
+    });
+    factLookup[factoryName] = {dayFacts, monthFacts, ytdFacts};
+  }
+
+  // Build summary — one row per plan line (zavod + unit)
+  const summary = planRows.map(pl => {
+    const dailyPlan    = pl.plan_month / totalWdMonth;
+    const planMonthAcc = dailyPlan * elapsedWdMonth;   // накоп. план за текущий месяц
+    const planYTDAcc   = dailyPlan * elapsedWdYTD;     // накоп. план с начала года
+
+    // Match factory data by name (exact then fuzzy contains)
+    let fd = factLookup[pl.zavod];
+    if (!fd) {
+      const key = Object.keys(factLookup).find(k =>
+        k.toLowerCase().includes(pl.zavod.toLowerCase()) ||
+        pl.zavod.toLowerCase().includes(k.toLowerCase())
+      );
+      fd = key ? factLookup[key] : null;
+    }
+
+    const factDay    = fd ? (fd.dayFacts[pl.unit]   || 0) : 0;
+    const factMonth  = fd ? (fd.monthFacts[pl.unit] || 0) : 0;
+    const factYTD    = fd ? (fd.ytdFacts[pl.unit]   || 0) : 0;
+    const pctDay     = dailyPlan    > 0 ? factDay   / dailyPlan    : null;
+    const pctMonth   = planMonthAcc > 0 ? factMonth / planMonthAcc : null;
+    const pctYTD     = planYTDAcc   > 0 ? factYTD   / planYTDAcc   : null;
+
+    return {
+      zavod: pl.zavod, unit: pl.unit, no_data: false,
+      // день
+      daily_plan: dailyPlan, fact_day: factDay, pct_day: pctDay,
+      // месяц
+      plan_month: pl.plan_month, plan_month_acc: planMonthAcc,
+      fact_month: factMonth, pct_month: pctMonth,
+      // год
+      plan_ytd_acc: planYTDAcc, fact_ytd: factYTD, pct_ytd: pctYTD
+    };
+  });
+
+  lastReport = { repStr, repDate, year, totalWdMonth, elapsedWdMonth, elapsedWdYTD, summary };
+  renderReport();
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function renderReport() {
+  const { repStr, repDate, totalWdMonth, elapsedWdMonth, elapsedWdYTD, summary } = lastReport;
+  const sec = document.getElementById('report-section');
+  sec.className = 'card show';
+
+  document.getElementById('rep-date').textContent = repStr;
+  document.getElementById('rep-sub').textContent =
+    DAYS_RU[repDate.getDay()] + ', ' +
+    repDate.toLocaleString('ru-RU', {month:'long', year:'numeric'});
+
+  const zavodsWithData = summary.filter(s => !s.no_data).length;
+  const monthName = repDate.toLocaleString('ru-RU', {month:'long'});
+  document.getElementById('info-chips').innerHTML = `
+    <div class="chip">Рабочих дней в месяце: <strong>${totalWdMonth}</strong></div>
+    <div class="chip">Прошло раб. дней в месяце: <strong>${elapsedWdMonth}</strong></div>
+    <div class="chip">Прошло раб. дней с начала года: <strong>${elapsedWdYTD}</strong></div>
+    <div class="chip">Заводов с данными: <strong>${zavodsWithData} из ${summary.length}</strong></div>`;
+
+  const wrap = document.getElementById('tables-wrap');
+  wrap.innerHTML =
+    makeTable('📅 План-факт за день — ' + repStr,
+      ['Завод','Ед.изм.','План день','Факт день','%'],
+      summary.map(s => [
+        `<strong>${s.zavod}</strong>`, s.unit,
+        fmtNum(s.daily_plan, s.unit),
+        fmtNum(s.fact_day, s.unit),
+        pctBadge(s.pct_day, false)
+      ]), [false,false,true,true,false], summary) +
+
+    makeTable('📆 План-факт за ' + monthName + ' (с начала месяца)',
+      ['Завод','Ед.изм.','План месяц','Накоп. план','Факт за месяц','%'],
+      summary.map(s => [
+        `<strong>${s.zavod}</strong>`, s.unit,
+        fmtNum(s.plan_month, s.unit),
+        fmtNum(s.plan_month_acc, s.unit),
+        fmtNum(s.fact_month, s.unit),
+        pctBadge(s.pct_month, false)
+      ]), [false,false,true,true,true,false], summary) +
+
+    makeTable('📊 План-факт с начала года',
+      ['Завод','Ед.изм.','Накоп. план (YTD)','Факт с начала года','%'],
+      summary.map(s => [
+        `<strong>${s.zavod}</strong>`, s.unit,
+        fmtNum(s.plan_ytd_acc, s.unit),
+        fmtNum(s.fact_ytd, s.unit),
+        pctBadge(s.pct_ytd, false)
+      ]), [false,false,true,true,false], summary);
+
+  sec.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function ndCell() {
+  return fmtNum(0, '');
+}
+
+function makeTable(title, heads, bodyRows, numRight, summary) {
+  let html = `<div class="section-title">${title}</div>
+  <div class="tbl-wrap"><table><thead><tr>`;
+  heads.forEach((h, i) => {
+    html += `<th${numRight[i] ? ' class="num-r"' : i >= heads.length-1 ? ' style="text-align:center"' : ''}>${h}</th>`;
+  });
+  html += '</tr></thead><tbody>';
+  bodyRows.forEach((cells, ri) => {
+    html += `<tr class="${summary[ri].no_data ? 'nodata-row' : ''}">`;
+    cells.forEach((c, ci) => {
+      const isNum = numRight[ci];
+      const isLast = ci === cells.length - 1;
+      html += `<td${isNum ? ' class="num-r"' : isLast ? ' style="text-align:center"' : ''}>${c}</td>`;
+    });
+    html += '</tr>';
+  });
+  html += '</tbody></table></div><div style="height:24px"></div>';
+  return html;
+}
+
+// ── Export Excel ──────────────────────────────────────────────────────────────
+function exportXlsx() {
+  if (!lastReport) return;
+  const { repStr, summary } = lastReport;
+  const wb = XLSX.utils.book_new();
+
+  // ── Лист 1: День ───────────────────────────────────────────────
+  const dayRows = [['Завод','Ед.изм.','План день','Факт день','% дня']];
+  summary.forEach(s => dayRows.push([
+    s.zavod, s.unit,
+    round1(s.daily_plan),
+    round1(s.fact_day),
+    s.pct_day !== null ? round2(s.pct_day) : 'н/д'
+  ]));
+  const ws1 = XLSX.utils.aoa_to_sheet(dayRows);
+  ws1['!cols'] = [{wch:22},{wch:7},{wch:13},{wch:13},{wch:8}];
+  applyPctFmt(ws1, dayRows, [4]);
+  XLSX.utils.book_append_sheet(wb, ws1, 'День');
+
+  // ── Лист 2: Месяц ──────────────────────────────────────────────
+  const monRows = [['Завод','Ед.изм.','План месяц','Накоп. план','Факт за месяц','% месяца']];
+  summary.forEach(s => monRows.push([
+    s.zavod, s.unit,
+    round1(s.plan_month),
+    round1(s.plan_month_acc),
+    round1(s.fact_month),
+    s.pct_month !== null ? round2(s.pct_month) : 'н/д'
+  ]));
+  const ws2 = XLSX.utils.aoa_to_sheet(monRows);
+  ws2['!cols'] = [{wch:22},{wch:7},{wch:13},{wch:13},{wch:15},{wch:10}];
+  applyPctFmt(ws2, monRows, [5]);
+  XLSX.utils.book_append_sheet(wb, ws2, 'Месяц');
+
+  // ── Лист 3: Год ────────────────────────────────────────────────
+  const ytdRows = [['Завод','Ед.изм.','Накоп. план (YTD)','Факт с начала года','% года']];
+  summary.forEach(s => ytdRows.push([
+    s.zavod, s.unit,
+    round1(s.plan_ytd_acc),
+    round1(s.fact_ytd),
+    s.pct_ytd !== null ? round2(s.pct_ytd) : 'н/д'
+  ]));
+  const ws3 = XLSX.utils.aoa_to_sheet(ytdRows);
+  ws3['!cols'] = [{wch:22},{wch:7},{wch:18},{wch:18},{wch:8}];
+  applyPctFmt(ws3, ytdRows, [4]);
+  XLSX.utils.book_append_sheet(wb, ws3, 'Год');
+
+  XLSX.writeFile(wb, 'report_' + repStr.replace(/\./g,'_') + '.xlsx');
+}
+
+function applyPctFmt(ws, rows, cols) {
+  for (let r = 1; r < rows.length; r++) {
+    cols.forEach(c => {
+      const ref = XLSX.utils.encode_cell({r, c});
+      if (ws[ref] && typeof ws[ref].v === 'number') ws[ref].z = '0%';
+    });
+  }
+}
+
+function round1(n) { return (n !== null && n !== undefined && !isNaN(n)) ? Math.round(n * 10) / 10 : 0; }
+function round2(n) { return (n !== null && n !== undefined && !isNaN(n)) ? Math.round(n * 100) / 100 : 0; }
+</script>
+</body>
+</html>
